@@ -251,7 +251,7 @@ async function loadVideo() {
 // dev_f<k>.bin: u32 n | f32 origin[3] | u16 xyz[n*3] (cm from origin, building frame) | u8 dist[n] (cm to the blueprint, 255 = far)
 let bpInfo = null;
 let bpDetailOk = false;   // *_detail.glb (furniture, casework) are local only
-const bpState = { model: 'combined', detail: false, overlay: 'none', opacity: 1, hidden: new Set(['Ceilings', 'Roof', 'Site', 'Foundations']) };
+const bpState = { show: 'revit', explode: 2.5, model: 'combined', detail: false, overlay: 'none', opacity: 1, hidden: new Set(['Ceilings', 'Roof', 'Site', 'Foundations']) };
 const bpOuter = async (child) => {
   const G = await (await fetch(base + 'guide.json')).json();
   const inner = new THREE.Group(); inner.position.set(G.frame.origin[0], G.frame.origin[1], 0); inner.add(child);
@@ -276,11 +276,32 @@ async function loadBpFile(file, mb, label, groupNames) {
   }
   return cache.get(url);
 }
-async function loadBlueprint(id) {
+async function bpMeta() {
   if (!bpInfo) { bpInfo = await (await fetch('data/blueprint/blueprint.json')).json();
     const d = bpInfo.models[0].detail; bpDetailOk = !!d && await fetch('data/blueprint/' + d.file, { method: 'HEAD' }).then(r => r.ok).catch(() => false); }
-  const M = bpInfo.models.find(m => m.id === id) || bpInfo.models[0];
+  return bpInfo;
+}
+async function loadBlueprint(id) {
+  await bpMeta(); const M = bpInfo.models.find(m => m.id === id) || bpInfo.models[0];
   return { ...(await loadBpFile(M.file, M.mb, 'the blueprint model', M.groups)), M };
+}
+// 3D-print pieces (b11, 1:600 STLs in print mm) at true size in the building: x_m = x_mm / mm_per_m + origin_m
+let printCache = null;
+async function loadPrint() {
+  if (printCache) return printCache;
+  const P = await (await fetch('data/blueprint/print/print.json')).json(), { STLLoader } = await import('three/addons/loaders/STLLoader.js'), B = await loadBVH();
+  const cols = [0xc9b79c, 0xb7c4a5, 0xa5b8c9, 0xc9a5b3, 0x8f8f96], names = ['Floor 1', 'Floor 2', 'Floor 3', 'Floor 4', 'Roof cap'];
+  const root = new THREE.Group(), groups = []; let tris = 0;
+  for (const [i, p] of P.pieces.entries()) {
+    const g = new STLLoader().parse(await fetchBuf('data/blueprint/print/' + p.file, `Loading print piece ${i + 1} / ${P.pieces.length}…`));
+    g.computeVertexNormals(); g.computeBoundsTree = B.computeBoundsTree; g.computeBoundsTree();
+    const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: cols[i], roughness: 0.75, metalness: 0, flatShading: true, side: THREE.DoubleSide }));
+    m.name = names[i]; m.scale.setScalar(1 / P.mm_per_m); m.userData.i = i; root.add(m); groups.push(m); tris += g.attributes.position.count / 3;
+  }
+  root.position.set(P.origin_m[0], P.origin_m[1], 0);
+  // piece i stands on storey i: plate top at the floor level, pieces lifted by `gap` metres each
+  const explode = (gap) => groups.forEach(m => { m.position.z = m.userData.i * (P.storey_mm / P.mm_per_m + gap) - 2.0 / P.mm_per_m; });
+  explode(0); printCache = { group: await bpOuter(root), groups, tris, P, explode }; return printCache;
 }
 const devMat = new THREE.PointsMaterial({ size: 0.05, vertexColors: true });
 const DEV_RAMP = [[0, [0.17, 0.42, 0.69]], [10, [0.22, 0.63, 0.41]], [25, [0.93, 0.79, 0.29]], [50, [0.85, 0.2, 0.2]]];
@@ -433,6 +454,7 @@ function renderPicker() {
   const floorSel = meta.floors.length > 1 ? `<label>View <select id="floorSel"><optgroup label="Floors">${levels().map(opt).join('')}<option value="-1" ${floorIx < 0 ? 'selected' : ''}>All floors</option></optgroup>
       ${areas.length ? `<optgroup label="Areas">${areas.map(opt).join('')}</optgroup>` : ''}</select></label>` : '';
   pick.innerHTML = scanSel + floorSel; pick.hidden = !(scanSel || floorSel);
+  typeof scanPicker === 'function' && scanPicker();
   $('#scanSel') && ($('#scanSel').onchange = async (e) => { params.delete('floor'); await loadDataset(datasets.find(d => d.id === e.target.value)); renderPicker(); show(current); });
   $('#floorSel') && ($('#floorSel').onchange = (e) => { floorIx = +e.target.value; framed = false; show(current); });
   $('.brand .sub').textContent = ds.subtitle || '';
@@ -541,25 +563,38 @@ const views = {
       ['Video vs LiDAR', `median ${Math.round(A.median_error_cm)} cm`]]);
   },
   async blueprint() {
-    if (ds.id !== '2026-11-04') { clearWorld(); info.innerHTML = '<h2>Blueprint model</h2><p class="note">The blueprint model is registered to the 4 Nov 2026 scan. Choose that scan above.</p>'; ctl.innerHTML = ''; statRows([]); return; }
-    const S = bpState, b = await loadBlueprint(S.model), t = await loadTraj(), f = FL(), M = b.M, I = bpInfo;
+    // the blueprint is registered to the 4 Nov 2026 scan: switch to it (the scan picker is hidden on this tab)
+    if (ds.id !== '2026-11-04') { await loadDataset(datasets.find(d => d.id === '2026-11-04')); renderPicker(); scanPicker(); }
+    const S = bpState, pr = S.show === 'print', I = await bpMeta(), M = I.models.find(m => m.id === (pr ? 'combined' : S.model)) || I.models[0];
+    const b = pr ? await loadPrint() : await loadBlueprint(S.model), t = await loadTraj(), f = FL();
     clearWorld(); world.add(b.group); world.add(t.group); t.group.visible = false; frame();
-    info.innerHTML = `<h2>Blueprint model</h2><p>${I.note}</p><p class="note">${M.note}</p>`;
-    let det = null; if (S.detail && M.detail) { det = await loadBpFile(M.detail.file, M.detail.mb, 'furniture and fittings', M.detail.groups); world.add(det.group); }
+    const PP = b.P;
+    info.innerHTML = pr ? `<h2>Blueprint model · 3D print</h2><p>A stackable 3D-print model made from the combined blueprint: one piece per storey and a roof cap, shown here at full size in the building. Each piece is the floor plate with that storey's walls (doorways open), stairs and landings; the perimeter walls end in a tongue that fits a groove under the next piece.</p>
+        <p class="note">Printed at ${PP.scale}: ${PP.pieces.map(p => `${p.size_mm[0].toFixed(0)} × ${p.size_mm[1].toFixed(0)} mm`).slice(0, 1)} for the ground floor, ${PP.storey_mm} mm per storey; walls are thickened to ${PP.min_wall_mm} mm so they print, so interior walls look thicker than they are.</p>`
+      : `<h2>Blueprint model</h2><p>${I.note}</p><p class="note">${M.note}</p>`;
+    if (pr) b.explode(S.explode);
+    if (pr && !S.printFramed) {                                                     // whole stack in view, from the south-west and above
+      b.group.updateMatrixWorld(true); const bx = new THREE.Box3().setFromObject(b.group), c = bx.getCenter(new THREE.Vector3()), sz = bx.getSize(new THREE.Vector3());
+      const D = Math.max(sz.x, sz.y); controls.target.copy(c); camera.position.set(c.x - 0.45 * D, c.y - 0.55 * D, c.z + 0.5 * D); controls.update(); framed = true; }
+    S.printFramed = pr;
+    let det = null; if (!pr && S.detail && M.detail) { det = await loadBpFile(M.detail.file, M.detail.mb, 'furniture and fittings', M.detail.groups); world.add(det.group); }
     const allGroups = [...b.groups, ...(det ? det.groups : [])];
     const grpBoxes = allGroups.map((g, i) => `<label>${g.name} <input type="checkbox" data-g="${i}" ${S.hidden.has(g.name) ? '' : 'checked'}></label>`).join('');
     ctl.innerHTML = `
-      <label>Model <select id="bpm">${I.models.map(m => `<option value="${m.id}" ${m.id === M.id ? 'selected' : ''}>${m.title}</option>`).join('')}</select></label>
+      <label>Show <select id="bps"><option value="revit" ${pr ? '' : 'selected'}>Revit model</option><option value="print" ${pr ? 'selected' : ''}>3D-print pieces</option></select></label>
+      ${pr ? `<label>Explode floors <input id="bpx" type="range" min="0" max="8" step="0.1" value="${S.explode}"></label>` : ''}
+      <label ${pr ? 'style="display:none"' : ''}>Model <select id="bpm">${I.models.map(m => `<option value="${m.id}" ${m.id === M.id ? 'selected' : ''}>${m.title}</option>`).join('')}</select></label>
       <label>Compare with <select id="bpo"><option value="none">Nothing (blueprint only)</option><option value="dev">LiDAR points, coloured by distance</option><option value="far">Only LiDAR points &gt; 10 cm off</option><option value="mesh">LiDAR 3D model (photo colour)</option></select></label>
       <div id="bpleg" hidden><div class="legend" style="background:linear-gradient(90deg,#2b6bb0 0%,#38a169 20%,#edc94a 50%,#d93333 100%)"></div><div class="legend-labels"><span>0</span><span>10 cm</span><span>25 cm</span><span>≥ 50 cm</span></div></div>
       <label>Blueprint opacity <input id="bpa" type="range" min="0" max="1" step="0.05" value="${S.opacity}"></label>
       <label>Cut ceiling <input id="bclip" type="range" ${clipRange()}></label>
       <label>Trajectory <input id="trj" type="checkbox"></label>
-      <button class="btn" id="walkBtn">Walk in the blueprint</button>
-      ${M.detail && bpDetailOk ? `<label>Furniture, casework, fittings (${M.detail.mb} MB) <input id="bpd" type="checkbox" ${S.detail ? 'checked' : ''}></label>` : ''}
-      <details><summary>Element groups</summary>${grpBoxes}</details>
+      <button class="btn" id="walkBtn">Walk in the ${pr ? 'print model' : 'blueprint'}</button>
+      ${!pr && M.detail && bpDetailOk ? `<label>Furniture, casework, fittings (${M.detail.mb} MB) <input id="bpd" type="checkbox" ${S.detail ? 'checked' : ''}></label>` : ''}
+      <details ${pr ? 'open' : ''}><summary>${pr ? 'Pieces' : 'Element groups'}</summary>${grpBoxes}</details>
       <p class="note">For demonstration only: the architect's drawings are not published, and the model is not offered for download.</p>`;
-    const top = new THREE.Plane(new THREE.Vector3(0, 0, -1), CUT()), bot = new THREE.Plane(new THREE.Vector3(0, 0, 1), floorIx < 0 ? 99 : -(f.zmin - 0.05));
+    const top = new THREE.Plane(new THREE.Vector3(0, 0, -1), CUT()), bot = new THREE.Plane(new THREE.Vector3(0, 0, 1), floorIx < 0 || pr ? 99 : -(f.zmin - 0.05));
+    if (pr) top.constant = 99;
     const mats = new Set(); for (const g of [b.group, det?.group]) g?.traverse(o => { if (o.isMesh) mats.add(o.material); });
     const opacity = (a) => { S.opacity = a; b.group.visible = a > 0.01; if (det) det.group.visible = a > 0.01; for (const m of mats) { const glass = m.userData.glass ??= m.transparent;
       m.transparent = glass || a < 0.99; m.opacity = (glass ? 0.35 : 1) * a; m.depthWrite = !m.transparent; m.needsUpdate = true; } };
@@ -572,6 +607,8 @@ const views = {
       else if (v === 'dev' || v === 'far') { over = await loadDeviation(M.id, floorIx < 0 || f.kind === 'area' ? levels().map(([, j]) => j) : [floorIx]); over.setOff(v === 'far'); }
       if (over) world.add(over.group); stat(); };
     const stat = () => { const R = M.register || {}, C = M.check3d?.all || {};
+      if (pr) return statRows([['Pieces', `${PP.pieces.length} (4 storeys + roof cap)`], ['Print scale', PP.scale], ['Triangles', fmt(Math.round(b.tris))],
+        ['Plastic, all pieces', `${PP.pieces.reduce((a, p) => a + p.volume_cm3, 0).toFixed(0)} cm³`], ...(over?.n ? [['LiDAR points shown', fmt(over.n)]] : [])]);
       statRows([['Blueprint triangles', fmt(Math.round(b.tris + (det ? det.tris : 0)))], ['Fit to the scan walls', R.gated_median_cm != null ? `median ${R.gated_median_cm.toFixed(1)} cm` : '—'],
         ['LiDAR in the blueprint', C.in_blueprint_share != null ? `${Math.round(C.in_blueprint_share * 100)} %` : '—'],
         ['… within 10 cm', C.within_10cm != null ? `${Math.round(C.within_10cm * 100)} %` : '—'], ['… median distance', C.median_cm != null ? `${C.median_cm} cm` : '—'],
@@ -579,12 +616,15 @@ const views = {
     $('#bpo').value = S.overlay; await overlay(S.overlay); opacity(S.opacity);
     $('#bpo').onchange = (e) => overlay(e.target.value);
     $('#bpm').onchange = (e) => { S.model = e.target.value; show('blueprint'); };
+    $('#bps').onchange = (e) => { S.show = e.target.value; show('blueprint'); };
+    $('#bpx') && ($('#bpx').oninput = (e) => { S.explode = +e.target.value; b.explode(S.explode); });
     $('#bpd') && ($('#bpd').onchange = (e) => { S.detail = e.target.checked; show('blueprint'); });
     $('#bpa').oninput = (e) => opacity(+e.target.value);
     $('#bclip').oninput = (e) => { top.constant = +e.target.value; };
     $('#trj').onchange = (e) => { t.group.visible = e.target.checked; };
     // walk: collide with the visible building shell, but not with doors (Revit models them closed)
-    $('#walkBtn').onclick = () => { top.constant = 99; startWalk({ ...b, colliders: allGroups.filter(g => g.visible && g.name !== 'Doors') }); };
+    $('#walkBtn').onclick = () => { top.constant = 99; if (pr) { b.explode(0); if ($('#bpx')) $('#bpx').value = S.explode = 0; }
+      startWalk({ ...b, colliders: allGroups.filter(g => g.visible && g.name !== 'Doors') }); };
   },
   async slam() {
     await drawSlam();
@@ -621,11 +661,14 @@ async function show(name) {
   if (name !== 'video' && split.on) { split.on = false; split.scene?.clear(); resize(); placeSplitLabels(); }
   if (name !== 'splat') { hideSplat(); splatActive = false; renderer.domElement.style.display = ''; }
   else renderer.domElement.style.display = 'none';
+  scanPicker();
   try { await views[name](); } catch (e) { console.error(e); idle(); info.innerHTML = `<p class="note">Failed to load: ${e.message}</p>`; }
   const h = new URLSearchParams({ scan: ds.id, view: name }); if (meta.floors.length > 1) h.set('floor', floorIx < 0 ? 'all' : floorIx);
   history.replaceState(null, '', '#' + h.toString());
 }
 document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => show(b.dataset.view));
+// the scan picker belongs to the scan views (LiDAR, video ...), not to the Blueprint model tab
+function scanPicker() { const l = $('#scanSel')?.closest('label'); if (l) l.style.display = current === 'blueprint' ? 'none' : ''; }
 // the blueprint data (the architect's drawings) is kept out of the public repo: no data -> no tab
 const bpOk = await fetch('data/blueprint/blueprint.json', { method: 'HEAD' }).then(r => r.ok && !(r.headers.get('content-type') || '').includes('html')).catch(() => false);
 if (!bpOk) { document.querySelector('#tabs [data-view="blueprint"]')?.remove(); delete views.blueprint; }
