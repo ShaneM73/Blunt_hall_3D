@@ -78,3 +78,9 @@ main { position: relative; height: calc(100% - 58px); }
 #splitlbl div { position: absolute; font-size: 12px; font-weight: 600; background: var(--panel, #fff); color: var(--ink, #1d1f22); border: 1px solid var(--line, #d9d6cf); border-radius: 3px; padding: 3px 8px; }
 #splitlbl div small { font-weight: 400; color: var(--muted); margin-left: 6px; }
 #splitlbl i { position: absolute; background: var(--line, #d9d6cf); }
+
+/* Blueprint tab: 3D-print download box */
+.dlbox { border: 1px solid var(--accent); border-radius: 8px; padding: 8px 10px; margin: 8px 0; }
+.dlbox b { font-size: 13px; }
+a.btn.dl { display: block; text-align: center; text-decoration: none; box-sizing: border-box; margin: 6px 0 0; }
+a.btn.dl small { display: block; font-size: 11px; opacity: .85; }

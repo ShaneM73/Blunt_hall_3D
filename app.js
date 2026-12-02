@@ -569,9 +569,9 @@ const views = {
     const b = pr ? await loadPrint() : await loadBlueprint(S.model), t = await loadTraj(), f = FL();
     clearWorld(); world.add(b.group); world.add(t.group); t.group.visible = false; frame();
     const PP = b.P;
-    info.innerHTML = pr ? `<h2>Blueprint model · 3D print</h2><p>A stackable 3D-print model made from the combined blueprint: one piece per storey and a roof cap, shown here at full size in the building. Each piece is the floor plate with that storey's walls (doorways open), stairs and landings; the perimeter walls end in a tongue that fits a groove under the next piece.</p>
-        <p class="note">Printed at ${PP.scale}: ${PP.pieces.map(p => `${p.size_mm[0].toFixed(0)} × ${p.size_mm[1].toFixed(0)} mm`).slice(0, 1)} for the ground floor, ${PP.storey_mm} mm per storey; walls are thickened to ${PP.min_wall_mm} mm so they print, so interior walls look thicker than they are.</p>`
-      : `<h2>Blueprint model</h2><p>${I.note}</p><p class="note">${M.note}</p>`;
+    const printNote = pr ? `<p class="note">Printed at ${PP.scale}: ${PP.pieces[0].size_mm[0].toFixed(0)} × ${PP.pieces[0].size_mm[1].toFixed(0)} mm for the ground floor, ${PP.storey_mm} mm per storey; walls are thickened to ${PP.min_wall_mm} mm so they print, so interior walls look thicker than they are.</p>` : '';
+    info.innerHTML = pr ? `<h2>Blueprint model · 3D print</h2><div id="bpdl"></div><p>A stackable 3D-print model made from the combined blueprint: one piece per storey and a roof cap, shown here at full size in the building. Each piece is the floor plate with that storey's walls (doorways open), stairs and landings; the perimeter walls end in a tongue that fits a groove under the next piece.</p>`
+      : `<h2>Blueprint model</h2><div id="bpdl"></div><p>${I.note}</p><p class="note">${M.note}</p>`;
     if (pr) b.explode(S.explode);
     if (pr && !S.printFramed) {                                                     // whole stack in view, from the south-west and above
       b.group.updateMatrixWorld(true); const bx = new THREE.Box3().setFromObject(b.group), c = bx.getCenter(new THREE.Vector3()), sz = bx.getSize(new THREE.Vector3());
@@ -592,13 +592,14 @@ const views = {
       <button class="btn" id="walkBtn">Walk in the ${pr ? 'print model' : 'blueprint'}</button>
       ${!pr && M.detail && bpDetailOk ? `<label>Furniture, casework, fittings (${M.detail.mb} MB) <input id="bpd" type="checkbox" ${S.detail ? 'checked' : ''}></label>` : ''}
       <details ${pr ? 'open' : ''}><summary>${pr ? 'Pieces' : 'Element groups'}</summary>${grpBoxes}</details>
-      ${pr ? `<div id="bpdl"></div>` : `<p class="note">For demonstration only: the architect's drawings are not published, and the model is not offered for download.</p>`}`;
-    if (pr) {                                                                         // STL downloads for printing
+      ${pr ? printNote : `<p class="note">For demonstration only: the architect's drawings are not published; the Revit model is not offered for download (the 3D-print files are, at the top).</p>`}`;
+    {                                                                                 // STL downloads for printing, at the top of the panel in both modes
       const DL = await fetch('data/blueprint/print/downloads.json').then(r => r.ok ? r.json() : null).catch(() => null), nm = (f) => f.replace('blunt_hall_', '').replace('.stl', '').replace('floor', 'floor ');
-      if (DL) $('#bpdl').innerHTML = `<h2 style="margin-top:10px">Download for 3D printing</h2>` + Object.entries(DL).map(([sc, d]) =>
-        `<p><a href="data/blueprint/print/${d.zip}" download>All pieces at ${sc} (.zip, ${d.mb} MB)</a><br><span style="color:var(--muted);font-size:12px">largest piece ${d.bed}, pieces ${(d.pieces[0].size_mm[2]).toFixed(1)} mm high</span></p>`).join('')
-        + `<p>1:600 pieces one by one: ${PP.pieces.map(p => `<a href="data/blueprint/print/${p.file}" download>${nm(p.file)}</a>`).join(' · ')}</p>
-        <p class="note">STL, millimetres, already in stacking position. Print flat, plate down, no supports (0.4 mm nozzle, 0.12–0.16 mm layers). The zip includes a printing guide.</p>`;
+      if (DL) $('#bpdl').innerHTML = `<div class="dlbox"><b>⬇ Download for 3D printing (STL)</b>` + Object.entries(DL).map(([sc, d]) =>
+        `<a class="btn dl" href="data/blueprint/print/${d.zip}" download>All pieces at ${sc} · .zip ${d.mb} MB<small>largest piece ${d.bed}</small></a>`).join('')
+        + (pr ? `<p>1:600 pieces one by one: ${PP.pieces.map(p => `<a href="data/blueprint/print/${p.file}" download>${nm(p.file)}</a>`).join(' · ')}</p>
+        <p class="note">STL, millimetres, already in stacking position. Print flat, plate down, no supports (0.4 mm nozzle, 0.12–0.16 mm layers). The zip includes a printing guide.</p>`
+          : `<p style="font-size:12px;color:var(--muted);margin:4px 0 0">Four floors + roof cap that stack. Set “Show” below to “3D-print pieces” to see them.</p>`) + `</div>`;
     }
     const top = new THREE.Plane(new THREE.Vector3(0, 0, -1), CUT()), bot = new THREE.Plane(new THREE.Vector3(0, 0, 1), floorIx < 0 || pr ? 99 : -(f.zmin - 0.05));
     if (pr) top.constant = 99;
