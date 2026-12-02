@@ -140,10 +140,19 @@ for name, man in pieces:
     info['pieces'].append(r); log(r)
 info.update(origin_m=lo.tolist(), mm_per_m=MM, levels_m=LEVELS, roof_m=ROOF)     # STL mm -> building frame m: x / mm_per_m + origin
 json.dump(info, open(os.path.join(OUT, 'print.json'), 'w'), indent=1)
-if os.environ.get('BH_PRINT_WEB'):                                                # the web app's Blueprint tab shows these pieces
-    import shutil; WEB = os.path.join(REPO, 'data', 'blueprint', 'print'); os.makedirs(WEB, exist_ok=True)
-    for r in info['pieces']: shutil.copy(os.path.join(OUT, r['file']), WEB)
-    json.dump(info, open(os.path.join(WEB, 'print.json'), 'w'), indent=1); log('web copy', WEB)
+if os.environ.get('BH_PRINT_WEB'):                  # web app, Blueprint tab: 1:600 pieces shown in the viewer; every scale as a zip to download
+    import shutil, zipfile; WEB = os.path.join(REPO, 'data', 'blueprint', 'print'); os.makedirs(WEB, exist_ok=True)
+    if int(DEN) == 600:
+        for r in info['pieces']: shutil.copy(os.path.join(OUT, r['file']), WEB)
+        json.dump(info, open(os.path.join(WEB, 'print.json'), 'w'), indent=1)
+    zname = f'blunt_hall_print_1-{int(DEN)}.zip'; guide = os.path.join(BPD, 'print', 'README.md')
+    with zipfile.ZipFile(os.path.join(WEB, zname), 'w', zipfile.ZIP_DEFLATED) as z:
+        for r in info['pieces']: z.write(os.path.join(OUT, r['file']), r['file'])
+        if os.path.exists(guide): z.write(guide, 'README.md')
+    dj = os.path.join(WEB, 'downloads.json'); dl = json.load(open(dj)) if os.path.exists(dj) else {}
+    dl[f'1:{int(DEN)}'] = dict(zip=zname, mb=round(os.path.getsize(os.path.join(WEB, zname)) / 1e6, 1), pieces=info['pieces'],
+                               bed=f"{max(r['size_mm'][0] for r in info['pieces']):.0f} x {max(r['size_mm'][1] for r in info['pieces']):.0f} mm")
+    json.dump(dict(sorted(dl.items())), open(dj, 'w'), indent=1); log('web copy', WEB, zname)
 # preview: the four plates and their walls (plan), and the stacking order
 import matplotlib; matplotlib.use('Agg'); import matplotlib.pyplot as plt
 fig, ax = plt.subplots(1, 5, figsize=(20, 9))

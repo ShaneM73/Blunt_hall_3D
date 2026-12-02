@@ -592,7 +592,14 @@ const views = {
       <button class="btn" id="walkBtn">Walk in the ${pr ? 'print model' : 'blueprint'}</button>
       ${!pr && M.detail && bpDetailOk ? `<label>Furniture, casework, fittings (${M.detail.mb} MB) <input id="bpd" type="checkbox" ${S.detail ? 'checked' : ''}></label>` : ''}
       <details ${pr ? 'open' : ''}><summary>${pr ? 'Pieces' : 'Element groups'}</summary>${grpBoxes}</details>
-      <p class="note">For demonstration only: the architect's drawings are not published, and the model is not offered for download.</p>`;
+      ${pr ? `<div id="bpdl"></div>` : `<p class="note">For demonstration only: the architect's drawings are not published, and the model is not offered for download.</p>`}`;
+    if (pr) {                                                                         // STL downloads for printing
+      const DL = await fetch('data/blueprint/print/downloads.json').then(r => r.ok ? r.json() : null).catch(() => null), nm = (f) => f.replace('blunt_hall_', '').replace('.stl', '').replace('floor', 'floor ');
+      if (DL) $('#bpdl').innerHTML = `<h2 style="margin-top:10px">Download for 3D printing</h2>` + Object.entries(DL).map(([sc, d]) =>
+        `<p><a href="data/blueprint/print/${d.zip}" download>All pieces at ${sc} (.zip, ${d.mb} MB)</a><br><span style="color:var(--muted);font-size:12px">largest piece ${d.bed}, pieces ${(d.pieces[0].size_mm[2]).toFixed(1)} mm high</span></p>`).join('')
+        + `<p>1:600 pieces one by one: ${PP.pieces.map(p => `<a href="data/blueprint/print/${p.file}" download>${nm(p.file)}</a>`).join(' · ')}</p>
+        <p class="note">STL, millimetres, already in stacking position. Print flat, plate down, no supports (0.4 mm nozzle, 0.12–0.16 mm layers). The zip includes a printing guide.</p>`;
+    }
     const top = new THREE.Plane(new THREE.Vector3(0, 0, -1), CUT()), bot = new THREE.Plane(new THREE.Vector3(0, 0, 1), floorIx < 0 || pr ? 99 : -(f.zmin - 0.05));
     if (pr) top.constant = 99;
     const mats = new Set(); for (const g of [b.group, det?.group]) g?.traverse(o => { if (o.isMesh) mats.add(o.material); });
