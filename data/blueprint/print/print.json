@@ -1,0 +1,92 @@
+{
+ "scale": "1:600",
+ "storey_mm": 6.08,
+ "min_wall_mm": 0.8,
+ "tongue_mm": 0.7,
+ "clearance_mm": 0.15,
+ "pieces": [
+  {
+   "name": "blunt_hall_floor1",
+   "file": "blunt_hall_floor1.stl",
+   "size_mm": [
+    100.0,
+    233.3,
+    6.8
+   ],
+   "volume_cm3": 39.7,
+   "watertight": true,
+   "triangles": 26516,
+   "bodies": 1
+  },
+  {
+   "name": "blunt_hall_floor2",
+   "file": "blunt_hall_floor2.stl",
+   "size_mm": [
+    99.9,
+    233.3,
+    6.8
+   ],
+   "volume_cm3": 31.8,
+   "watertight": true,
+   "triangles": 28720,
+   "bodies": 1
+  },
+  {
+   "name": "blunt_hall_floor3",
+   "file": "blunt_hall_floor3.stl",
+   "size_mm": [
+    68.2,
+    225.9,
+    6.8
+   ],
+   "volume_cm3": 25.3,
+   "watertight": true,
+   "triangles": 27144,
+   "bodies": 1
+  },
+  {
+   "name": "blunt_hall_floor4",
+   "file": "blunt_hall_floor4.stl",
+   "size_mm": [
+    69.6,
+    225.9,
+    6.8
+   ],
+   "volume_cm3": 25.2,
+   "watertight": true,
+   "triangles": 24738,
+   "bodies": 1
+  },
+  {
+   "name": "blunt_hall_roof",
+   "file": "blunt_hall_roof.stl",
+   "size_mm": [
+    69.5,
+    225.9,
+    12.4
+   ],
+   "volume_cm3": 47.4,
+   "watertight": true,
+   "triangles": 6010,
+   "bodies": 1
+  }
+ ],
+ "stairs_m2": [
+  62.3,
+  61.7,
+  61.7,
+  11.6
+ ],
+ "origin_m": [
+  -56.10002517700195,
+  -78.0682373046875
+ ],
+ "mm_per_m": 1.6666666666666667,
+ "levels_m": [
+  0.0,
+  3.65,
+  7.3,
+  10.95
+ ],
+ "roof_m": 14.6
+}
