@@ -1,0 +1,146 @@
+{
+ "1:600": {
+  "zip": "blunt_hall_print_1-600.zip",
+  "mb": 1.2,
+  "pieces": [
+   {
+    "name": "blunt_hall_floor1",
+    "file": "blunt_hall_floor1.stl",
+    "size_mm": [
+     100.0,
+     233.3,
+     6.8
+    ],
+    "volume_cm3": 39.7,
+    "watertight": true,
+    "triangles": 26516,
+    "bodies": 1
+   },
+   {
+    "name": "blunt_hall_floor2",
+    "file": "blunt_hall_floor2.stl",
+    "size_mm": [
+     99.9,
+     233.3,
+     6.8
+    ],
+    "volume_cm3": 31.8,
+    "watertight": true,
+    "triangles": 28720,
+    "bodies": 1
+   },
+   {
+    "name": "blunt_hall_floor3",
+    "file": "blunt_hall_floor3.stl",
+    "size_mm": [
+     68.2,
+     225.9,
+     6.8
+    ],
+    "volume_cm3": 25.3,
+    "watertight": true,
+    "triangles": 27144,
+    "bodies": 1
+   },
+   {
+    "name": "blunt_hall_floor4",
+    "file": "blunt_hall_floor4.stl",
+    "size_mm": [
+     69.6,
+     225.9,
+     6.8
+    ],
+    "volume_cm3": 25.2,
+    "watertight": true,
+    "triangles": 24738,
+    "bodies": 1
+   },
+   {
+    "name": "blunt_hall_roof",
+    "file": "blunt_hall_roof.stl",
+    "size_mm": [
+     69.5,
+     225.9,
+     12.4
+    ],
+    "volume_cm3": 47.4,
+    "watertight": true,
+    "triangles": 6010,
+    "bodies": 1
+   }
+  ],
+  "bed": "100 x 233 mm"
+ },
+ "1:750": {
+  "zip": "blunt_hall_print_1-750.zip",
+  "mb": 1.3,
+  "pieces": [
+   {
+    "name": "blunt_hall_floor1",
+    "file": "blunt_hall_floor1.stl",
+    "size_mm": [
+     80.1,
+     186.8,
+     5.6
+    ],
+    "volume_cm3": 24.7,
+    "watertight": true,
+    "triangles": 28368,
+    "bodies": 1
+   },
+   {
+    "name": "blunt_hall_floor2",
+    "file": "blunt_hall_floor2.stl",
+    "size_mm": [
+     80.1,
+     186.8,
+     5.6
+    ],
+    "volume_cm3": 19.5,
+    "watertight": true,
+    "triangles": 31292,
+    "bodies": 1
+   },
+   {
+    "name": "blunt_hall_floor3",
+    "file": "blunt_hall_floor3.stl",
+    "size_mm": [
+     54.7,
+     180.9,
+     5.6
+    ],
+    "volume_cm3": 15.4,
+    "watertight": true,
+    "triangles": 28888,
+    "bodies": 1
+   },
+   {
+    "name": "blunt_hall_floor4",
+    "file": "blunt_hall_floor4.stl",
+    "size_mm": [
+     55.8,
+     180.9,
+     5.6
+    ],
+    "volume_cm3": 15.3,
+    "watertight": true,
+    "triangles": 26384,
+    "bodies": 1
+   },
+   {
+    "name": "blunt_hall_roof",
+    "file": "blunt_hall_roof.stl",
+    "size_mm": [
+     55.7,
+     180.9,
+     10.3
+    ],
+    "volume_cm3": 26.2,
+    "watertight": true,
+    "triangles": 6290,
+    "bodies": 1
+   }
+  ],
+  "bed": "80 x 187 mm"
+ }
+}
