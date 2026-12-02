@@ -86,10 +86,31 @@ def band(m, mm):                                                                
     return m & ~cv2.erode(m, disk(mm / MM / PX))
 pieces, info = [], dict(scale=f'1:{int(DEN)}', storey_mm=round(S, 2), min_wall_mm=MIN_WALL, tongue_mm=TONGUE, clearance_mm=CLEAR, pieces=[])
 covers = plates[1:] + [roof]
+STEP = 0.17                                                                      # riser (m): stair tread heights are binned to this
+def stairs_height(level):
+    """height (m above the floor) of the stair treads / landings rising from this storey: the top of the S-STRS horizontal
+    faces between level and the next level, per plan cell (highest wins)"""
+    hm = np.zeros((H, W), np.float32); v, f = rb['S-STRS__v'], rb['S-STRS__f']; T = v[f]
+    n = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); a = np.linalg.norm(n, axis=1); z = T[:, :, 2].mean(1) - level
+    k = (np.abs(n[:, 2]) > 0.9 * a) & (a > 1e-9) & (z > 0.05) & (z < 3.65 - 0.05)
+    for i in np.argsort(z[k]):
+        cv2.fillConvexPoly(hm, np.round(to_px(T[k][i][:, :2]) * 16).astype(np.int32), float(z[k][i]), lineType=cv2.LINE_8, shift=4)
+    return np.round(hm / STEP) * STEP
+def stairs_solid(level, t_base, plate):
+    hm = stairs_height(level); out = mf.Manifold(); prev = 0.0
+    hole = ((hm > 0) & (plate == 0)).astype(np.uint8)                              # flights over the opening of the flight below:
+    if hole.sum(): out = slab(to_cs(hole), 0, t_base + 0.01)                      # grounded, so the piece prints without supports
+    for h in np.unique(hm[hm > 0]):                                               # stacked layers: each step is solid down to the plate
+        m = (hm >= h - 1e-4).astype(np.uint8)
+        if m.sum() * PX * PX < 0.05: prev = h; continue
+        z0, z1 = t_base + prev * MM - 0.01, min(t_base + h * MM, S); prev = h
+        if z1 > z0 + 0.05: out = out + slab(to_cs(m), z0, z1)
+    return out, hm
 for i in range(4):
     t = T_FIRST if i == 0 else T_BASE
     plate, wl = to_cs(plates[i]), to_cs(walls[i])
     body = slab(plate, 0, t) + slab(wl, t - 0.01, S)                              # overlap so the union is one solid
+    st, hm = stairs_solid(LEVELS[i], t, plates[i]); body = body + st; info.setdefault('stairs_m2', []).append(round(float((hm > 0).sum() * PX * PX), 1))
     # tongue: perimeter walls of this storey under the next plate
     tg = walls[i] & band(covers[i], 2.5) & cv2.erode(covers[i], disk(1))
     tg_cs = to_cs(tg).offset(-CLEAR / 2, mf.JoinType.Miter)
@@ -106,7 +127,7 @@ for zl in np.unique(np.round(hpx[hpx > 0], 1)):
 g = walls[3] & band(roof, 2.5) & cv2.erode(roof, disk(1)); rc = rc - slab(to_cs(g).offset(CLEAR, mf.JoinType.Miter), -1, TONGUE + 0.1)
 pieces.append(('blunt_hall_roof', rc))
 def clean(man, min_mm3=50.0):                                                      # drop slivers left by the cuts
-    parts = [p for p in man.decompose() if p.volume() >= min_mm3]
+    parts = sorted(man.decompose(), key=lambda p: -p.volume())[:1]               # the main solid only: loose or floating bits would fall out / need supports
     out = mf.Manifold()
     for p_ in parts: out = out + p_
     return out, len(parts)
