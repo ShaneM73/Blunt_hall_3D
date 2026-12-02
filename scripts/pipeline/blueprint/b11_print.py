@@ -6,7 +6,7 @@ stay open, windows do not), extruded to the storey height. Walls thinner than MI
 to MIN_WALL (two nozzle widths). The perimeter walls of each storey carry a tongue that drops into a matching groove
 under the next plate, so the pieces locate when stacked. The roof cap carries the penthouses / roof structures.
 Out: work/blueprint/print/1-<scale>/blunt_hall_floor{1..4}.stl, blunt_hall_roof.stl, preview png, print.json
-Usage: BH_PRINT_SCALE=600 python b11_print.py      (scale denominator; 600 -> about 245 x 110 mm)"""
+Usage: BH_PRINT_SCALE=600 [BH_PRINT_WEB=1] python b11_print.py   (scale denominator; 600 -> about 245 x 110 mm; BH_PRINT_WEB: copy to data/blueprint/print)"""
 import os, sys, json
 import numpy as np, cv2, trimesh, manifold3d as mf
 from skimage.morphology import skeletonize
@@ -138,7 +138,12 @@ for name, man in pieces:
     e = tm.extents; r = dict(name=name, file=os.path.basename(p), size_mm=[round(float(x), 1) for x in e], volume_cm3=round(tm.volume / 1000, 1),
                              watertight=bool(tm.is_watertight), triangles=int(len(tm.faces)), bodies=nb)
     info['pieces'].append(r); log(r)
+info.update(origin_m=lo.tolist(), mm_per_m=MM, levels_m=LEVELS, roof_m=ROOF)     # STL mm -> building frame m: x / mm_per_m + origin
 json.dump(info, open(os.path.join(OUT, 'print.json'), 'w'), indent=1)
+if os.environ.get('BH_PRINT_WEB'):                                                # the web app's Blueprint tab shows these pieces
+    import shutil; WEB = os.path.join(REPO, 'data', 'blueprint', 'print'); os.makedirs(WEB, exist_ok=True)
+    for r in info['pieces']: shutil.copy(os.path.join(OUT, r['file']), WEB)
+    json.dump(info, open(os.path.join(WEB, 'print.json'), 'w'), indent=1); log('web copy', WEB)
 # preview: the four plates and their walls (plan), and the stacking order
 import matplotlib; matplotlib.use('Agg'); import matplotlib.pyplot as plt
 fig, ax = plt.subplots(1, 5, figsize=(20, 9))
