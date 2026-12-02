@@ -22,7 +22,7 @@ python b08_new_model.py                 # new model: b04 transform + ICP check/r
 python b10_combined.py                  # new model + existing elsewhere; 3D check; 3rd-floor walls
 BH_BP_WALLS=$PWD/work/blueprint/combined_walls_f2.npz BH_BP_TAG=_combined BH_FLOOR=2 python b05_score_vs_blueprint.py
 python b09_web.py                       # data/blueprint/ for the web app's "Blueprint model" tab (demo; *_detail.glb local only)
-BH_PRINT_SCALE=600 python b11_print.py  # 3D print: 4 stackable storey pieces + roof cap (STL) -> work/blueprint/print/1-600
+BH_PRINT_SCALE=600 BH_PRINT_WEB=1 python b11_print.py  # 3D print (+ copy to data/blueprint/print for the web tab): 4 stackable storey pieces + roof cap (STL) -> work/blueprint/print/1-600
 python b12_print_preview.py work/blueprint/print/1-600   # matplotlib preview; work/blueprint/print/index.html = three.js viewer
 ```
 
