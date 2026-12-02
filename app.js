@@ -246,6 +246,64 @@ async function loadVideo() {
   }
   return cache.get(url);
 }
+// ---------- blueprint: the architect's Revit model (data/blueprint), registered to the 4 Nov 2026 scan ----------
+// The GLBs are in the guide's building frame (glTF Y-up); same building -> scan transform as the video model.
+// dev_f<k>.bin: u32 n | f32 origin[3] | u16 xyz[n*3] (cm from origin, building frame) | u8 dist[n] (cm to the blueprint, 255 = far)
+let bpInfo = null;
+let bpDetailOk = false;   // *_detail.glb (furniture, casework) are local only
+const bpState = { model: 'combined', detail: false, overlay: 'none', opacity: 1, hidden: new Set(['Ceilings', 'Roof', 'Site', 'Foundations']) };
+const bpOuter = async (child) => {
+  const G = await (await fetch(base + 'guide.json')).json();
+  const inner = new THREE.Group(); inner.position.set(G.frame.origin[0], G.frame.origin[1], 0); inner.add(child);
+  const outer = new THREE.Group(); outer.rotation.z = G.frame.angle; outer.position.z = G.frame.z0; outer.add(inner); return outer;
+};
+async function loadBpFile(file, mb, label, groupNames) {
+  const url = 'data/blueprint/' + file;
+  if (!cache.has(url)) {
+    const B = await loadBVH();
+    const gltf = await new GLTFLoader().parseAsync(await fetchBuf(url, `Loading ${label} (${mb} MB)…`), 'data/blueprint/');
+    const root = gltf.scene; root.rotation.x = Math.PI / 2;
+    const groups = []; let tris = 0;
+    root.traverse(o => { if (!o.isMesh) return;
+      const m = o.material, glass = m.transparent || m.opacity < 1;
+      o.material = new THREE.MeshStandardMaterial({ color: m.color, roughness: 0.85, metalness: 0, side: THREE.DoubleSide, transparent: glass, opacity: glass ? 0.35 : 1, depthWrite: !glass,
+        polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+      o.geometry.computeVertexNormals(); o.geometry.computeBoundsTree = B.computeBoundsTree; o.geometry.computeBoundsTree();
+      tris += o.geometry.index ? o.geometry.index.count / 3 : o.geometry.attributes.position.count / 3; });
+    // element groups = the named nodes that hold the meshes (glTF node names = group names)
+    root.traverse(o => { if (o.isMesh) { const g = o.name in groupNames ? o : o.parent; if (!groups.includes(g)) groups.push(g); } });
+    cache.set(url, { group: await bpOuter(root), groups, tris });
+  }
+  return cache.get(url);
+}
+async function loadBlueprint(id) {
+  if (!bpInfo) { bpInfo = await (await fetch('data/blueprint/blueprint.json')).json();
+    const d = bpInfo.models[0].detail; bpDetailOk = !!d && await fetch('data/blueprint/' + d.file, { method: 'HEAD' }).then(r => r.ok).catch(() => false); }
+  const M = bpInfo.models.find(m => m.id === id) || bpInfo.models[0];
+  return { ...(await loadBpFile(M.file, M.mb, 'the blueprint model', M.groups)), M };
+}
+const devMat = new THREE.PointsMaterial({ size: 0.05, vertexColors: true });
+const DEV_RAMP = [[0, [0.17, 0.42, 0.69]], [10, [0.22, 0.63, 0.41]], [25, [0.93, 0.79, 0.29]], [50, [0.85, 0.2, 0.2]]];
+const devColor = (v) => { for (let i = 1; i < DEV_RAMP.length; i++) if (v <= DEV_RAMP[i][0]) { const [a, ca] = DEV_RAMP[i - 1], [b, cb] = DEV_RAMP[i], t = (v - a) / (b - a); return ca.map((x, j) => x + (cb[j] - x) * t); } return DEV_RAMP.at(-1)[1]; };
+async function loadDeviation(id, floors) {
+  const D = bpInfo.models.find(m => m.id === id).deviation || {}, grp = new THREE.Group(), parts = []; let n = 0;
+  for (const j of floors) {
+    const x = D[j]; if (!x) continue; const url = 'data/blueprint/' + x.file;
+    if (!cache.has(url)) {
+      const buf = await fetchBuf(url, 'Loading LiDAR points coloured by distance…'), dv = new DataView(buf), N = dv.getUint32(0, true);
+      const o = [4, 8, 12].map(k => dv.getFloat32(k, true)), q = new Uint16Array(buf, 16, N * 3), d = new Uint8Array(buf, 16 + N * 6, N);
+      const pos = new Float32Array(N * 3), col = new Float32Array(N * 3), far = [];
+      for (let i = 0; i < N; i++) { for (let k = 0; k < 3; k++) pos[3 * i + k] = q[3 * i + k] / 100 + o[k]; col.set(devColor(d[i]), 3 * i); if (d[i] > 10) far.push(i); }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      const gf = new THREE.BufferGeometry(); gf.setAttribute('position', g.attributes.position); gf.setAttribute('color', g.attributes.color); gf.setIndex(far);
+      const all = new THREE.Points(g, devMat), off = new THREE.Points(gf, devMat); off.visible = false;
+      const h = new THREE.Group(); h.add(all, off); cache.set(url, { group: await bpOuter(h), all, off, n: N });
+    }
+    const c = cache.get(url); grp.add(c.group); parts.push(c); n += c.n;
+  }
+  return { group: grp, n, setOff: (on) => parts.forEach(c => { c.all.visible = !on; c.off.visible = on; }) };
+}
+
 var splitLbl = $('#splitlbl');
 function placeSplitLabels() {
   if (!splitLbl || !split) return;
@@ -288,7 +346,7 @@ function startWalk(model) {
     walk.pl.addEventListener('unlock', () => { walk.active = false; $('#walkhud').hidden = true; $('#panel').style.display = ''; $('#crosshair')?.remove(); controls.enabled = true;
       controls.target.copy(camera.position).add(camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(3)); controls.update(); });
   }
-  walk.colliders = [model.group];
+  walk.colliders = model.colliders || [model.group];
   const f = FL(); const zf = f.kind === 'area' ? meta.floors[f.floor].z : f.z;
   const tj = cache.get(base + 'trajectory.json').data;
   const on = tj.p.filter(q => q[2] - zf > 0.5 && q[2] - zf < 2.0 && (!f.box || (q[0] > f.box[0] && q[0] < f.box[1] && q[1] > f.box[2] && q[1] < f.box[3])));
@@ -482,6 +540,52 @@ const views = {
     statRows([['LiDAR model', `${fmt(m.tris)} triangles`], ['Video model', `${fmt(v.tris)} triangles`], ['Video walk', `${Math.round(A.walk_length_m)} m, ${Math.round(V.video.seconds)} s`],
       ['Video vs LiDAR', `median ${Math.round(A.median_error_cm)} cm`]]);
   },
+  async blueprint() {
+    if (ds.id !== '2026-11-04') { clearWorld(); info.innerHTML = '<h2>Blueprint model</h2><p class="note">The blueprint model is registered to the 4 Nov 2026 scan. Choose that scan above.</p>'; ctl.innerHTML = ''; statRows([]); return; }
+    const S = bpState, b = await loadBlueprint(S.model), t = await loadTraj(), f = FL(), M = b.M, I = bpInfo;
+    clearWorld(); world.add(b.group); world.add(t.group); t.group.visible = false; frame();
+    info.innerHTML = `<h2>Blueprint model</h2><p>${I.note}</p><p class="note">${M.note}</p>`;
+    let det = null; if (S.detail && M.detail) { det = await loadBpFile(M.detail.file, M.detail.mb, 'furniture and fittings', M.detail.groups); world.add(det.group); }
+    const allGroups = [...b.groups, ...(det ? det.groups : [])];
+    const grpBoxes = allGroups.map((g, i) => `<label>${g.name} <input type="checkbox" data-g="${i}" ${S.hidden.has(g.name) ? '' : 'checked'}></label>`).join('');
+    ctl.innerHTML = `
+      <label>Model <select id="bpm">${I.models.map(m => `<option value="${m.id}" ${m.id === M.id ? 'selected' : ''}>${m.title}</option>`).join('')}</select></label>
+      <label>Compare with <select id="bpo"><option value="none">Nothing (blueprint only)</option><option value="dev">LiDAR points, coloured by distance</option><option value="far">Only LiDAR points &gt; 10 cm off</option><option value="mesh">LiDAR 3D model (photo colour)</option></select></label>
+      <div id="bpleg" hidden><div class="legend" style="background:linear-gradient(90deg,#2b6bb0 0%,#38a169 20%,#edc94a 50%,#d93333 100%)"></div><div class="legend-labels"><span>0</span><span>10 cm</span><span>25 cm</span><span>≥ 50 cm</span></div></div>
+      <label>Blueprint opacity <input id="bpa" type="range" min="0" max="1" step="0.05" value="${S.opacity}"></label>
+      <label>Cut ceiling <input id="bclip" type="range" ${clipRange()}></label>
+      <label>Trajectory <input id="trj" type="checkbox"></label>
+      <button class="btn" id="walkBtn">Walk in the blueprint</button>
+      ${M.detail && bpDetailOk ? `<label>Furniture, casework, fittings (${M.detail.mb} MB) <input id="bpd" type="checkbox" ${S.detail ? 'checked' : ''}></label>` : ''}
+      <details><summary>Element groups</summary>${grpBoxes}</details>
+      <p class="note">For demonstration only: the architect's drawings are not published, and the model is not offered for download.</p>`;
+    const top = new THREE.Plane(new THREE.Vector3(0, 0, -1), CUT()), bot = new THREE.Plane(new THREE.Vector3(0, 0, 1), floorIx < 0 ? 99 : -(f.zmin - 0.05));
+    const mats = new Set(); for (const g of [b.group, det?.group]) g?.traverse(o => { if (o.isMesh) mats.add(o.material); });
+    const opacity = (a) => { S.opacity = a; b.group.visible = a > 0.01; if (det) det.group.visible = a > 0.01; for (const m of mats) { const glass = m.userData.glass ??= m.transparent;
+      m.transparent = glass || a < 0.99; m.opacity = (glass ? 0.35 : 1) * a; m.depthWrite = !m.transparent; m.needsUpdate = true; } };
+    for (const m of [...mats, devMat, meshUnlit]) m.clippingPlanes = [top, bot];
+    allGroups.forEach((g) => { g.visible = !S.hidden.has(g.name); });
+    ctl.querySelectorAll('[data-g]').forEach(el => el.onchange = (e) => { const g = allGroups[+el.dataset.g]; g.visible = e.target.checked; S.hidden[e.target.checked ? 'delete' : 'add'](g.name); });
+    let over = null;
+    const overlay = async (v) => { S.overlay = v; if (over) world.remove(over.group); over = null; $('#bpleg').hidden = !(v === 'dev' || v === 'far');
+      if (v === 'mesh') { const m = await loadModel(); setMeshMat(m.group, meshUnlit); over = m; }
+      else if (v === 'dev' || v === 'far') { over = await loadDeviation(M.id, floorIx < 0 || f.kind === 'area' ? levels().map(([, j]) => j) : [floorIx]); over.setOff(v === 'far'); }
+      if (over) world.add(over.group); stat(); };
+    const stat = () => { const R = M.register || {}, C = M.check3d?.all || {};
+      statRows([['Blueprint triangles', fmt(Math.round(b.tris + (det ? det.tris : 0)))], ['Fit to the scan walls', R.gated_median_cm != null ? `median ${R.gated_median_cm.toFixed(1)} cm` : '—'],
+        ['LiDAR in the blueprint', C.in_blueprint_share != null ? `${Math.round(C.in_blueprint_share * 100)} %` : '—'],
+        ['… within 10 cm', C.within_10cm != null ? `${Math.round(C.within_10cm * 100)} %` : '—'], ['… median distance', C.median_cm != null ? `${C.median_cm} cm` : '—'],
+        ...(over?.n ? [['LiDAR points shown', fmt(over.n)]] : [])]); };
+    $('#bpo').value = S.overlay; await overlay(S.overlay); opacity(S.opacity);
+    $('#bpo').onchange = (e) => overlay(e.target.value);
+    $('#bpm').onchange = (e) => { S.model = e.target.value; show('blueprint'); };
+    $('#bpd') && ($('#bpd').onchange = (e) => { S.detail = e.target.checked; show('blueprint'); });
+    $('#bpa').oninput = (e) => opacity(+e.target.value);
+    $('#bclip').oninput = (e) => { top.constant = +e.target.value; };
+    $('#trj').onchange = (e) => { t.group.visible = e.target.checked; };
+    // walk: collide with the visible building shell, but not with doors (Revit models them closed)
+    $('#walkBtn').onclick = () => { top.constant = 99; startWalk({ ...b, colliders: allGroups.filter(g => g.visible && g.name !== 'Doors') }); };
+  },
   async slam() {
     await drawSlam();
     info.innerHTML = `<h2>SLAM map</h2><p>Top-down occupancy map: wall hits in a horizontal slice ${meta.slam_map.slice}, with the SLAM-optimized walking path on this floor (green = start, blue = end).</p>`;
@@ -522,6 +626,9 @@ async function show(name) {
   history.replaceState(null, '', '#' + h.toString());
 }
 document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => show(b.dataset.view));
+// the blueprint data (the architect's drawings) is kept out of the public repo: no data -> no tab
+const bpOk = await fetch('data/blueprint/blueprint.json', { method: 'HEAD' }).then(r => r.ok && !(r.headers.get('content-type') || '').includes('html')).catch(() => false);
+if (!bpOk) { document.querySelector('#tabs [data-view="blueprint"]')?.remove(); delete views.blueprint; }
 await loadDataset(ds); renderPicker();
 const legacyHash = location.hash.slice(1);
 show(params.get('view') in views ? params.get('view') : (legacyHash in views ? legacyHash : 'lidar'));
