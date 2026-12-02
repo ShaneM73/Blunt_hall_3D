@@ -1,7 +1,7 @@
 # Blueprint (Revit) vs LiDAR — `scripts/pipeline/blueprint/`
 
 Input: `data/TempleHall_3D_Laura/MSU Temple Hall-existing.dwg` (AutoCAD 2018 3D export of the Revit "existing" model;
-git-ignored, not for publication). `MSU Temple Hall-new.dwg` (the new work: Phase I addition + renovated east end) needs LibreDWG 0.15 (built in `~/.local/libredwg15`; 0.11 and 0.13.3 fail on its section map). Its DXF is 622 MB and b01 takes 2 h 20 min on it.
+git-ignored, not published; the web app shows the derived 3D shell for demonstration). `MSU Temple Hall-new.dwg` (the new work: Phase I addition + renovated east end) needs LibreDWG 0.15 (built in `~/.local/libredwg15`; 0.11 and 0.13.3 fail on its section map). Its DXF is 622 MB and b01 takes 2 h 20 min on it.
 
 Envs: `~/.conda/envs/bp` (LibreDWG 0.11 `dwg2dxf`, ezdxf, pymupdf) for b01; `~/venvs/blunt3d` (via `env.sh`) for b02-b07.
 
@@ -21,7 +21,9 @@ python b07_export.py                    # GLB + local viewer data (work/blueprin
 python b08_new_model.py                 # new model: b04 transform + ICP check/refine, 3D check
 python b10_combined.py                  # new model + existing elsewhere; 3D check; 3rd-floor walls
 BH_BP_WALLS=$PWD/work/blueprint/combined_walls_f2.npz BH_BP_TAG=_combined BH_FLOOR=2 python b05_score_vs_blueprint.py
-python b09_web.py                       # data/blueprint/ for the web app's "Blueprint model" tab (git-ignored)
+python b09_web.py                       # data/blueprint/ for the web app's "Blueprint model" tab (demo; *_detail.glb local only)
+BH_PRINT_SCALE=600 python b11_print.py  # 3D print: 4 stackable storey pieces + roof cap (STL) -> work/blueprint/print/1-600
+python b12_print_preview.py work/blueprint/print/1-600   # matplotlib preview; work/blueprint/print/index.html = three.js viewer
 ```
 
 | Stage | What it does |
@@ -35,4 +37,5 @@ python b09_web.py                       # data/blueprint/ for the web app's "Blu
 | `b08` | The new-work model in the building frame (same Revit coordinates; ICP refinement -0.14 deg, 1.5 cm), 3D check |
 | `b10` | Combined model (new work + existing elsewhere): 91 % of LiDAR points within 0.5 m, median 2.3 cm |
 | `b09` | Web data: `<id>.glb` (shell), `<id>_detail.glb` (furniture, casework, generic models), deviation points per storey, `blueprint.json` |
+| `b11` | 3D print: per storey a floor plate + walls (plan cuts at 0.5 / 1.2 m, thickened to 0.8 mm), perimeter tongue -> groove under the next plate (0.15 mm clearance); roof cap with penthouses; watertight STLs (manifold3d) |
 | `b07` | `blunt_hall_blueprint.glb` (13 element groups, 164 k triangles) and `_full.glb` (+ fixtures) in the building frame (Y-up) |
