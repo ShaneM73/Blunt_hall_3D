@@ -3,7 +3,7 @@
   dev_<id>_f<k>.bin  LiDAR points of storey k on an 8 cm grid with their distance to that model
                  (u32 n | f32 origin[3] | u16 xyz[n*3] cm from origin | u8 dist cm, 255 = far)
   blueprint.json models, groups, registration and 3D-check numbers
-The drawings are the architect's copyrighted documents: data/blueprint/ is git-ignored until the owner decides to publish.
+Published on the web app for demonstration (shell + LiDAR distances); the drawings and the *_detail.glb files stay local (git-ignored).
 Usage: python b09_web.py"""
 import os, sys, json
 import numpy as np, trimesh
@@ -13,12 +13,12 @@ BPD = os.path.join(REPO, 'work', 'blueprint'); OUT = os.path.join(REPO, 'data', 
 GROUPS = [  # name, layers, rgba
     ('Walls', ['A-WALL', 'I-WALL'], (228, 224, 214, 255)),
     ('Generic models', ['A-GENM', 'A-COLS'], (215, 210, 200, 255)),
-    ('Curtain wall glass', ['A-GLAZ-CURT', 'A-DOOR-GLAZ'], (150, 195, 225, 90)),
+    ('Curtain wall glass', ['A-GLAZ-CURT'], (150, 195, 225, 90)),
     ('Mullions', ['A-GLAZ-CWMG'], (90, 95, 105, 255)),
     ('Floors', ['A-FLOR', 'A-FLOR-OTLN'], (176, 166, 150, 255)),
     ('Ceilings', ['A-CLNG'], (240, 240, 236, 255)),
     ('Roof', ['A-ROOF'], (120, 120, 125, 255)),
-    ('Doors', ['A-DOOR', 'A-DOOR-FRAM'], (150, 110, 75, 255)),
+    ('Doors', ['A-DOOR', 'A-DOOR-FRAM', 'A-DOOR-GLAZ'], (150, 110, 75, 255)),
     ('Stairs', ['S-STRS'], (170, 160, 150, 255)),
     ('Railings', ['A-FLOR-HRAL'], (70, 70, 75, 255)),
     ('Columns', ['S-COLS'], (200, 120, 110, 255)),

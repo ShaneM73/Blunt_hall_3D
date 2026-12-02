@@ -3,4 +3,4 @@ work/
 __pycache__/
 *.pyc
 data/TempleHall_3D_Laura/
-data/blueprint/
+data/blueprint/*_detail.glb

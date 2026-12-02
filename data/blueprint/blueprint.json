@@ -1,0 +1,313 @@
+{
+ "note": "The architect's Revit model of Blunt Hall (BNIM), exported as 3D DWG, converted with LibreDWG and placed on the 4 Nov 2026 scan with one rigid transform fitted to the 3rd-floor LiDAR walls (the new-work model then refined by 0.14 deg / 1.5 cm); the storey levels agree within 3 cm.",
+ "models": [
+  {
+   "id": "combined",
+   "title": "Combined: the building today",
+   "note": "The new-work model (Phase I addition and renovated east end) with the existing model for the rest of the building. Together they hold 91 % of the LiDAR points.",
+   "file": "combined.glb",
+   "mb": 8.8,
+   "groups": {
+    "Walls": 70385,
+    "Curtain wall glass": 31416,
+    "Mullions": 87272,
+    "Floors": 5691,
+    "Ceilings": 66645,
+    "Roof": 1426,
+    "Doors": 157186,
+    "Stairs": 17850,
+    "Railings": 38268,
+    "Columns": 2761,
+    "Beams": 4916,
+    "Foundations": 5924,
+    "Site": 177
+   },
+   "detail": {
+    "file": "combined_detail.glb",
+    "mb": 33.5,
+    "groups": {
+     "Generic models": 892612,
+     "Casework & plumbing": 684824,
+     "Furniture": 182432
+    }
+   },
+   "deviation": {
+    "0": {
+     "file": "dev_combined_f0.bin",
+     "n": 338625
+    },
+    "1": {
+     "file": "dev_combined_f1.bin",
+     "n": 131490
+    },
+    "2": {
+     "file": "dev_combined_f2.bin",
+     "n": 903737
+    },
+    "3": {
+     "file": "dev_combined_f3.bin",
+     "n": 101656
+    }
+   },
+   "register": {
+    "gated_median_cm": 3.6962948242026754
+   },
+   "check3d": {
+    "storeys": [
+     {
+      "name": "1st floor",
+      "points": 2270399,
+      "in_blueprint_share": 0.833,
+      "median_cm": 2.8,
+      "within_5cm": 0.707,
+      "within_10cm": 0.841
+     },
+     {
+      "name": "2nd floor (stair landings)",
+      "points": 878445,
+      "in_blueprint_share": 0.942,
+      "median_cm": 3.3,
+      "within_5cm": 0.596,
+      "within_10cm": 0.781
+     },
+     {
+      "name": "3rd floor",
+      "points": 6423110,
+      "in_blueprint_share": 0.938,
+      "median_cm": 2.1,
+      "within_5cm": 0.745,
+      "within_10cm": 0.83
+     },
+     {
+      "name": "4th floor (stair landings)",
+      "points": 600022,
+      "in_blueprint_share": 0.935,
+      "median_cm": 3.5,
+      "within_5cm": 0.6,
+      "within_10cm": 0.73
+     }
+    ],
+    "all": {
+     "points": 9982810,
+     "in_blueprint_share": 0.914,
+     "median_cm": 2.3,
+     "within_5cm": 0.716,
+     "within_10cm": 0.822
+    }
+   }
+  },
+  {
+   "id": "new",
+   "title": "New work only (-new.dwg)",
+   "note": "\"MSU Temple Hall-new.dwg\": the Revit model of the new work, the 2024 Phase I addition and the renovated east end. It does not model the rest of the building.",
+   "file": "new.glb",
+   "mb": 6.3,
+   "groups": {
+    "Walls": 36950,
+    "Curtain wall glass": 13032,
+    "Mullions": 73898,
+    "Floors": 3932,
+    "Ceilings": 56510,
+    "Roof": 1032,
+    "Doors": 119194,
+    "Stairs": 7924,
+    "Railings": 32340,
+    "Columns": 324,
+    "Beams": 2340,
+    "Foundations": 1064,
+    "Site": 170
+   },
+   "detail": {
+    "file": "new_detail.glb",
+    "mb": 32.4,
+    "groups": {
+     "Generic models": 890519,
+     "Casework & plumbing": 626958,
+     "Furniture": 182432
+    }
+   },
+   "deviation": {
+    "0": {
+     "file": "dev_new_f0.bin",
+     "n": 338625
+    },
+    "1": {
+     "file": "dev_new_f1.bin",
+     "n": 131490
+    },
+    "2": {
+     "file": "dev_new_f2.bin",
+     "n": 903737
+    },
+    "3": {
+     "file": "dev_new_f3.bin",
+     "n": 101656
+    }
+   },
+   "register": {
+    "gated_median_cm": 3.6962948242026754
+   },
+   "check3d": {
+    "storeys": [
+     {
+      "name": "1st floor",
+      "lidar_floor_z": 0.0,
+      "revit_level_z": -0.029999999329447746,
+      "level_diff_cm": 3.0,
+      "points": 2270399,
+      "in_blueprint_share": 0.535,
+      "median_cm": 2.6,
+      "within_5cm": 0.728,
+      "within_10cm": 0.86
+     },
+     {
+      "name": "2nd floor (stair landings)",
+      "lidar_floor_z": 3.65,
+      "revit_level_z": 3.630000114440918,
+      "level_diff_cm": 2.0,
+      "points": 878445,
+      "in_blueprint_share": 0.386,
+      "median_cm": 2.7,
+      "within_5cm": 0.607,
+      "within_10cm": 0.732
+     },
+     {
+      "name": "3rd floor",
+      "lidar_floor_z": 7.3,
+      "revit_level_z": 7.28000020980835,
+      "level_diff_cm": 2.0,
+      "points": 6423110,
+      "in_blueprint_share": 0.485,
+      "median_cm": 2.0,
+      "within_5cm": 0.725,
+      "within_10cm": 0.802
+     },
+     {
+      "name": "4th floor (stair landings)",
+      "lidar_floor_z": 10.95,
+      "revit_level_z": 10.949999809265137,
+      "level_diff_cm": 0.0,
+      "points": 600022,
+      "in_blueprint_share": 0.48,
+      "median_cm": 4.1,
+      "within_5cm": 0.576,
+      "within_10cm": 0.704
+     }
+    ],
+    "all": {
+     "points": 9982810,
+     "in_blueprint_share": 0.486,
+     "median_cm": 2.3,
+     "within_5cm": 0.707,
+     "within_10cm": 0.804
+    }
+   }
+  },
+  {
+   "id": "existing",
+   "title": "Before renovation (existing)",
+   "note": "\"MSU Temple Hall-existing.dwg\": the existing-conditions Revit model. It has neither the 2024 Phase I addition nor the renovated atrium.",
+   "file": "existing.glb",
+   "mb": 2.8,
+   "groups": {
+    "Walls": 37588,
+    "Curtain wall glass": 18960,
+    "Mullions": 15368,
+    "Floors": 2348,
+    "Ceilings": 10716,
+    "Roof": 500,
+    "Doors": 40081,
+    "Stairs": 10848,
+    "Railings": 6156,
+    "Columns": 6924,
+    "Beams": 3048,
+    "Foundations": 6595,
+    "Site": 142
+   },
+   "detail": {
+    "file": "existing_detail.glb",
+    "mb": 1.2,
+    "groups": {
+     "Generic models": 4517,
+     "Casework & plumbing": 59442
+    }
+   },
+   "deviation": {
+    "0": {
+     "file": "dev_existing_f0.bin",
+     "n": 338625
+    },
+    "1": {
+     "file": "dev_existing_f1.bin",
+     "n": 131490
+    },
+    "2": {
+     "file": "dev_existing_f2.bin",
+     "n": 903737
+    },
+    "3": {
+     "file": "dev_existing_f3.bin",
+     "n": 101656
+    }
+   },
+   "register": {
+    "gated_median_cm": 3.6962948242026754
+   },
+   "check3d": {
+    "storeys": [
+     {
+      "name": "1st floor",
+      "lidar_floor_z": 0.0,
+      "revit_level_z": -0.019999999552965164,
+      "level_diff_cm": 2.0,
+      "points": 2270399,
+      "in_blueprint_share": 0.35,
+      "median_cm": 2.6,
+      "within_5cm": 0.733,
+      "within_10cm": 0.847
+     },
+     {
+      "name": "2nd floor (stair landings)",
+      "lidar_floor_z": 3.65,
+      "revit_level_z": 3.640000104904175,
+      "level_diff_cm": 1.0,
+      "points": 878445,
+      "in_blueprint_share": 0.63,
+      "median_cm": 2.7,
+      "within_5cm": 0.685,
+      "within_10cm": 0.876
+     },
+     {
+      "name": "3rd floor",
+      "lidar_floor_z": 7.3,
+      "revit_level_z": 7.300000190734863,
+      "level_diff_cm": -0.0,
+      "points": 6423110,
+      "in_blueprint_share": 0.534,
+      "median_cm": 2.1,
+      "within_5cm": 0.787,
+      "within_10cm": 0.868
+     },
+     {
+      "name": "4th floor (stair landings)",
+      "lidar_floor_z": 10.95,
+      "revit_level_z": 10.949999809265137,
+      "level_diff_cm": 0.0,
+      "points": 600022,
+      "in_blueprint_share": 0.64,
+      "median_cm": 1.8,
+      "within_5cm": 0.758,
+      "within_10cm": 0.841
+     }
+    ],
+    "all": {
+     "points": 9982810,
+     "in_blueprint_share": 0.509,
+     "median_cm": 2.2,
+     "within_5cm": 0.767,
+     "within_10cm": 0.863
+    }
+   }
+  }
+ ]
+}

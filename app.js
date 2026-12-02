@@ -250,6 +250,7 @@ async function loadVideo() {
 // The GLBs are in the guide's building frame (glTF Y-up); same building -> scan transform as the video model.
 // dev_f<k>.bin: u32 n | f32 origin[3] | u16 xyz[n*3] (cm from origin, building frame) | u8 dist[n] (cm to the blueprint, 255 = far)
 let bpInfo = null;
+let bpDetailOk = false;   // *_detail.glb (furniture, casework) are local only
 const bpState = { model: 'combined', detail: false, overlay: 'none', opacity: 1, hidden: new Set(['Ceilings', 'Roof', 'Site', 'Foundations']) };
 const bpOuter = async (child) => {
   const G = await (await fetch(base + 'guide.json')).json();
@@ -276,7 +277,8 @@ async function loadBpFile(file, mb, label, groupNames) {
   return cache.get(url);
 }
 async function loadBlueprint(id) {
-  bpInfo ||= await (await fetch('data/blueprint/blueprint.json')).json();
+  if (!bpInfo) { bpInfo = await (await fetch('data/blueprint/blueprint.json')).json();
+    const d = bpInfo.models[0].detail; bpDetailOk = !!d && await fetch('data/blueprint/' + d.file, { method: 'HEAD' }).then(r => r.ok).catch(() => false); }
   const M = bpInfo.models.find(m => m.id === id) || bpInfo.models[0];
   return { ...(await loadBpFile(M.file, M.mb, 'the blueprint model', M.groups)), M };
 }
@@ -344,7 +346,7 @@ function startWalk(model) {
     walk.pl.addEventListener('unlock', () => { walk.active = false; $('#walkhud').hidden = true; $('#panel').style.display = ''; $('#crosshair')?.remove(); controls.enabled = true;
       controls.target.copy(camera.position).add(camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(3)); controls.update(); });
   }
-  walk.colliders = [model.group];
+  walk.colliders = model.colliders || [model.group];
   const f = FL(); const zf = f.kind === 'area' ? meta.floors[f.floor].z : f.z;
   const tj = cache.get(base + 'trajectory.json').data;
   const on = tj.p.filter(q => q[2] - zf > 0.5 && q[2] - zf < 2.0 && (!f.box || (q[0] > f.box[0] && q[0] < f.box[1] && q[1] > f.box[2] && q[1] < f.box[3])));
@@ -554,9 +556,9 @@ const views = {
       <label>Cut ceiling <input id="bclip" type="range" ${clipRange()}></label>
       <label>Trajectory <input id="trj" type="checkbox"></label>
       <button class="btn" id="walkBtn">Walk in the blueprint</button>
-      ${M.detail ? `<label>Furniture, casework, fittings (${M.detail.mb} MB) <input id="bpd" type="checkbox" ${S.detail ? 'checked' : ''}></label>` : ''}
+      ${M.detail && bpDetailOk ? `<label>Furniture, casework, fittings (${M.detail.mb} MB) <input id="bpd" type="checkbox" ${S.detail ? 'checked' : ''}></label>` : ''}
       <details><summary>Element groups</summary>${grpBoxes}</details>
-      <p><a href="data/blueprint/${M.file}" download>Download this model (.glb, ${M.mb} MB)</a> · glTF 2.0, Y-up, metres, building frame</p>`;
+      <p class="note">For demonstration only: the architect's drawings are not published, and the model is not offered for download.</p>`;
     const top = new THREE.Plane(new THREE.Vector3(0, 0, -1), CUT()), bot = new THREE.Plane(new THREE.Vector3(0, 0, 1), floorIx < 0 ? 99 : -(f.zmin - 0.05));
     const mats = new Set(); for (const g of [b.group, det?.group]) g?.traverse(o => { if (o.isMesh) mats.add(o.material); });
     const opacity = (a) => { S.opacity = a; b.group.visible = a > 0.01; if (det) det.group.visible = a > 0.01; for (const m of mats) { const glass = m.userData.glass ??= m.transparent;
@@ -581,7 +583,8 @@ const views = {
     $('#bpa').oninput = (e) => opacity(+e.target.value);
     $('#bclip').oninput = (e) => { top.constant = +e.target.value; };
     $('#trj').onchange = (e) => { t.group.visible = e.target.checked; };
-    $('#walkBtn').onclick = () => { top.constant = 99; startWalk(b); };   // collide with the building shell only
+    // walk: collide with the visible building shell, but not with doors (Revit models them closed)
+    $('#walkBtn').onclick = () => { top.constant = 99; startWalk({ ...b, colliders: allGroups.filter(g => g.visible && g.name !== 'Doors') }); };
   },
   async slam() {
     await drawSlam();
